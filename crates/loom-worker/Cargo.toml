@@ -1,0 +1,12 @@
+[package]
+name = "loom-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+loom-core = { path = "../loom-core" }
+loom-queue = { path = "../loom-queue" }
+async-trait = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }

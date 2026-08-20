@@ -1,0 +1,13 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loom-demo
+spec:
+  template:
+    spec:
+      containers:
+        - name: loom
+          image: loom:local
+          command: ["loom", "demo"]
+      restartPolicy: Never
+  backoffLimit: 1
