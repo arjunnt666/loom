@@ -1,4 +1,4 @@
-//! In-memory job queue with claim, ack, and fail.
+//! In-memory job queue with claim, ack, fail, and lease reclaim.
 
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
@@ -53,28 +53,38 @@ impl JobQueue for MemoryQueue {
     async fn claim(&self, _worker_id: &str, lease_secs: i64) -> Result<Option<Job>> {
         let now = Utc::now();
         let mut jobs = self.jobs.lock();
-        let mut candidates: Vec<JobId> = jobs
+        let mut candidates: Vec<(JobId, bool)> = jobs
             .values()
-            .filter(|j| {
-                j.status == JobStatus::Pending
+            .filter_map(|j| {
+                let pending = j.status == JobStatus::Pending
                     && j.run_at <= now
-                    && j.attempts < j.max_attempts
+                    && j.attempts < j.max_attempts;
+                let expired = j.status == JobStatus::Running
+                    && j.leased_until.map(|t| t <= now).unwrap_or(false);
+                if pending {
+                    Some((j.id, false))
+                } else if expired {
+                    Some((j.id, true))
+                } else {
+                    None
+                }
             })
-            .map(|j| j.id)
             .collect();
         candidates.sort_by(|a, b| {
-            let ja = jobs.get(a).unwrap();
-            let jb = jobs.get(b).unwrap();
+            let ja = jobs.get(&a.0).unwrap();
+            let jb = jobs.get(&b.0).unwrap();
             jb.priority
                 .cmp(&ja.priority)
                 .then(ja.run_at.cmp(&jb.run_at))
         });
-        let Some(id) = candidates.first().copied() else {
+        let Some((id, reclaim)) = candidates.first().copied() else {
             return Ok(None);
         };
         let job = jobs.get_mut(&id).unwrap();
         job.status = JobStatus::Running;
-        job.attempts += 1;
+        if !reclaim {
+            job.attempts += 1;
+        }
         job.leased_until = Some(now + Duration::seconds(lease_secs));
         Ok(Some(job.clone()))
     }
@@ -189,5 +199,18 @@ mod tests {
             .unwrap();
         let claimed = q.claim("w", 10).await.unwrap();
         assert!(claimed.is_none());
+    }
+
+    #[tokio::test]
+    async fn expired_lease_is_reclaimed() {
+        let q = MemoryQueue::new();
+        let id = q.enqueue(Job::new("mail", json!({}))).await.unwrap();
+        let first = q.claim("w1", -1).await.unwrap().unwrap();
+        assert_eq!(first.id, id);
+        assert_eq!(first.attempts, 1);
+        let again = q.claim("w2", 10).await.unwrap().unwrap();
+        assert_eq!(again.id, id);
+        assert_eq!(again.attempts, 1);
+        assert_eq!(again.status, JobStatus::Running);
     }
 }

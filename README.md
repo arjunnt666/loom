@@ -13,6 +13,7 @@ not a workflow engine. not a message bus. not kafka with homework.
 - in-memory queue (fine for demos and tests)
 - priority claim (critical before low)
 - fail -> backoff -> requeue, or dead after max attempts
+- expired lease reclaim (a second worker can pick up the job without bumping attempts)
 - worker poll loop
 - `loom demo` shows ok jobs and a flaky retry
 
