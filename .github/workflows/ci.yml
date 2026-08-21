@@ -9,24 +9,22 @@ on:
 jobs:
   rust:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: cargo check
-        run: cargo check --workspace || true
+        run: cargo check --workspace
       - name: cargo test
-        run: cargo test --workspace -- --nocapture || true
+        run: cargo test --workspace -- --nocapture
       - name: cli smoke
         run: |
-          cargo build -p loom-cli || true
-          ./target/debug/loom version || true
-          ./target/debug/loom demo || true
+          cargo build -p loom-cli
+          ./target/debug/loom version
+          ./target/debug/loom demo
 
   python:
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -34,4 +32,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: syntax
-        run: python -m py_compile packages/loom-python/src/loom/__init__.py || true
+        run: python -m py_compile packages/loom-python/src/loom/__init__.py
