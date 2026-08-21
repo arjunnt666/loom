@@ -142,7 +142,11 @@ mod tests {
 
     #[tokio::test]
     async fn fail_then_retry() {
-        let q = MemoryQueue::new();
+        let q = MemoryQueue::new().with_backoff(BackoffPolicy {
+            base_secs: 0,
+            multiplier: 1.0,
+            max_secs: 0,
+        });
         let id = q
             .enqueue(Job::new("x", json!({})).with_max_attempts(3))
             .await
@@ -153,5 +157,37 @@ mod tests {
         let after = q.get(id).await.unwrap().unwrap();
         assert_eq!(after.status, JobStatus::Pending);
         assert_eq!(after.attempts, 1);
+        let again = q.claim("w", 10).await.unwrap().unwrap();
+        assert_eq!(again.id, id);
+        assert_eq!(again.attempts, 2);
+    }
+
+    #[tokio::test]
+    async fn dead_after_max_attempts() {
+        let q = MemoryQueue::new().with_backoff(BackoffPolicy {
+            base_secs: 0,
+            multiplier: 1.0,
+            max_secs: 0,
+        });
+        let id = q
+            .enqueue(Job::new("x", json!({})).with_max_attempts(2))
+            .await
+            .unwrap();
+        q.claim("w", 10).await.unwrap();
+        q.fail(id, "1").await.unwrap();
+        q.claim("w", 10).await.unwrap();
+        q.fail(id, "2").await.unwrap();
+        let after = q.get(id).await.unwrap().unwrap();
+        assert_eq!(after.status, JobStatus::Dead);
+    }
+
+    #[tokio::test]
+    async fn delay_skips_claim() {
+        let q = MemoryQueue::new();
+        q.enqueue(Job::new("later", json!({})).with_delay_secs(3600))
+            .await
+            .unwrap();
+        let claimed = q.claim("w", 10).await.unwrap();
+        assert!(claimed.is_none());
     }
 }

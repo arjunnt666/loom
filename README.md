@@ -1,55 +1,39 @@
 # loom
 
-durable background jobs.
+background jobs without inventing a second product.
 
-retries. delays. priorities. workers.
+you already know the story. request path gets slow. someone adds a `jobs` table. someone adds `attempts`. then a worker dies mid-send and you learn about leases the hard way.
+
+loom is a small shape for enqueue, claim with a lease, ack, fail with backoff, and priority. you write the handlers. loom owns the queue loop.
+
 not a workflow engine. not a message bus. not kafka with homework.
 
-you have a thing that should happen later, maybe fail, and try again without you staring at a cron tab.
-loom is a small shape for that.
+## works today
 
-## why
+- in-memory queue (fine for demos and tests)
+- priority claim (critical before low)
+- fail -> backoff -> requeue, or dead after max attempts
+- worker poll loop
+- `loom demo` shows ok jobs and a flaky retry
 
-every app grows a `TODO: move this off the request path` comment.
-then someone adds a table called `jobs`.
-then someone adds a column called `attempts`.
-then production pages at 3am because the worker died mid-send.
+## does not work yet
 
-loom is the boring version of that table and worker loop:
-- enqueue a job with a type and payload
-- claim work with a lease
-- retry with backoff when it blows up
-- delay until a time you actually meant
-- prefer important work without inventing a second queue product
+- durable backend
+- reclaim of expired leases across processes
+- cron-style recurring schedules
 
-you still write the handlers.
-loom owns the queue shape.
-
-## status
-
-early skeleton.
-in memory queue works for demos and tests.
-durable backends are sketched, not finished.
-
-do not run payroll on this yet.
-do run the demo if you want to see claim / fail / retry in one process.
-
-## crates
-
-- loom-core job types, errors, ids
-- loom-retry backoff policies
-- loom-queue enqueue, claim, ack, fail
-- loom-worker poll loop
-- loom-cli local demos
-
-## quick start
+## try it
 
 ```bash
+cargo test --workspace
 cargo build -p loom-cli
-./target/debug/loom version
 ./target/debug/loom demo
 ```
 
+## crates
+
+loom-core, loom-retry, loom-queue, loom-worker, loom-cli
+
 ## license
 
-mit. schedule carefully. ack your work.
+mit. ack your work. do not run payroll on the memory queue.
