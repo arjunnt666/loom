@@ -12,3 +12,6 @@ serde_json = { workspace = true }
 parking_lot = { workspace = true }
 chrono = { workspace = true }
 async-trait = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
