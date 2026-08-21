@@ -24,10 +24,23 @@ pub struct MemoryQueue {
 
 impl MemoryQueue {
     pub fn new() -> Self {
-        Self { jobs: Mutex::new(HashMap::new()), backoff: BackoffPolicy::default() }
+        Self {
+            jobs: Mutex::new(HashMap::new()),
+            backoff: BackoffPolicy::default(),
+        }
+    }
+
+    pub fn with_backoff(mut self, backoff: BackoffPolicy) -> Self {
+        self.backoff = backoff;
+        self
     }
 }
-impl Default for MemoryQueue { fn default() -> Self { Self::new() } }
+
+impl Default for MemoryQueue {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[async_trait]
 impl JobQueue for MemoryQueue {
@@ -40,15 +53,25 @@ impl JobQueue for MemoryQueue {
     async fn claim(&self, _worker_id: &str, lease_secs: i64) -> Result<Option<Job>> {
         let now = Utc::now();
         let mut jobs = self.jobs.lock();
-        let mut candidates: Vec<JobId> = jobs.values()
-            .filter(|j| j.status == JobStatus::Pending && j.run_at <= now && j.attempts < j.max_attempts)
-            .map(|j| j.id).collect();
+        let mut candidates: Vec<JobId> = jobs
+            .values()
+            .filter(|j| {
+                j.status == JobStatus::Pending
+                    && j.run_at <= now
+                    && j.attempts < j.max_attempts
+            })
+            .map(|j| j.id)
+            .collect();
         candidates.sort_by(|a, b| {
             let ja = jobs.get(a).unwrap();
             let jb = jobs.get(b).unwrap();
-            jb.priority.cmp(&ja.priority).then(ja.run_at.cmp(&jb.run_at))
+            jb.priority
+                .cmp(&ja.priority)
+                .then(ja.run_at.cmp(&jb.run_at))
         });
-        let Some(id) = candidates.first().copied() else { return Ok(None); };
+        let Some(id) = candidates.first().copied() else {
+            return Ok(None);
+        };
         let job = jobs.get_mut(&id).unwrap();
         job.status = JobStatus::Running;
         job.attempts += 1;
@@ -58,7 +81,9 @@ impl JobQueue for MemoryQueue {
 
     async fn ack(&self, id: JobId) -> Result<()> {
         let mut jobs = self.jobs.lock();
-        let job = jobs.get_mut(&id).ok_or_else(|| LoomError::NotFound(id.to_string()))?;
+        let job = jobs
+            .get_mut(&id)
+            .ok_or_else(|| LoomError::NotFound(id.to_string()))?;
         job.status = JobStatus::Succeeded;
         job.leased_until = None;
         job.last_error = None;
@@ -67,7 +92,9 @@ impl JobQueue for MemoryQueue {
 
     async fn fail(&self, id: JobId, error: &str) -> Result<()> {
         let mut jobs = self.jobs.lock();
-        let job = jobs.get_mut(&id).ok_or_else(|| LoomError::NotFound(id.to_string()))?;
+        let job = jobs
+            .get_mut(&id)
+            .ok_or_else(|| LoomError::NotFound(id.to_string()))?;
         job.last_error = Some(error.to_string());
         job.leased_until = None;
         if job.attempts >= job.max_attempts {
@@ -85,7 +112,12 @@ impl JobQueue for MemoryQueue {
     }
 
     async fn pending_count(&self) -> Result<usize> {
-        Ok(self.jobs.lock().values().filter(|j| j.status == JobStatus::Pending).count())
+        Ok(self
+            .jobs
+            .lock()
+            .values()
+            .filter(|j| j.status == JobStatus::Pending)
+            .count())
     }
 }
 
@@ -94,18 +126,27 @@ mod tests {
     use super::*;
     use loom_core::Priority;
     use serde_json::json;
+
     #[tokio::test]
     async fn claim_prefers_high_priority() {
         let q = MemoryQueue::new();
-        q.enqueue(Job::new("low", json!({})).with_priority(Priority::Low)).await.unwrap();
-        q.enqueue(Job::new("hi", json!({})).with_priority(Priority::High)).await.unwrap();
+        q.enqueue(Job::new("low", json!({})).with_priority(Priority::Low))
+            .await
+            .unwrap();
+        q.enqueue(Job::new("hi", json!({})).with_priority(Priority::High))
+            .await
+            .unwrap();
         let claimed = q.claim("w1", 30).await.unwrap().unwrap();
         assert_eq!(claimed.job_type, "hi");
     }
+
     #[tokio::test]
     async fn fail_then_retry() {
         let q = MemoryQueue::new();
-        let id = q.enqueue(Job::new("x", json!({})).with_max_attempts(3)).await.unwrap();
+        let id = q
+            .enqueue(Job::new("x", json!({})).with_max_attempts(3))
+            .await
+            .unwrap();
         let job = q.claim("w", 10).await.unwrap().unwrap();
         assert_eq!(job.id, id);
         q.fail(id, "boom").await.unwrap();
