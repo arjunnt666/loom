@@ -122,14 +122,34 @@ impl JobQueue for MemoryQueue {
     }
 
     async fn pending_count(&self) -> Result<usize> {
-        Ok(self
-            .jobs
-            .lock()
-            .values()
-            .filter(|j| j.status == JobStatus::Pending)
-            .count())
+        Ok(self.stats().pending)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct QueueStats {
+    pub pending: usize,
+    pub running: usize,
+    pub succeeded: usize,
+    pub dead: usize,
+}
+
+impl MemoryQueue {
+    pub fn stats(&self) -> QueueStats {
+        let mut s = QueueStats::default();
+        for j in self.jobs.lock().values() {
+            match j.status {
+                JobStatus::Pending => s.pending += 1,
+                JobStatus::Running => s.running += 1,
+                JobStatus::Succeeded => s.succeeded += 1,
+                JobStatus::Dead => s.dead += 1,
+                JobStatus::Failed => s.pending += 1,
+            }
+        }
+        s
+    }
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -213,4 +233,24 @@ mod tests {
         assert_eq!(again.attempts, 1);
         assert_eq!(again.status, JobStatus::Running);
     }
+
+    #[tokio::test]
+    async fn stats_count_dead_after_max_attempts() {
+        let q = MemoryQueue::new().with_backoff(BackoffPolicy {
+            base_secs: 0,
+            multiplier: 1.0,
+            max_secs: 0,
+        });
+        let id = q
+            .enqueue(Job::new("x", json!({})).with_max_attempts(1))
+            .await
+            .unwrap();
+        q.claim("w", 10).await.unwrap();
+        q.fail(id, "boom").await.unwrap();
+        let s = q.stats();
+        assert_eq!(s.dead, 1);
+        assert_eq!(s.pending, 0);
+        assert_eq!(s.running, 0);
+    }
 }
+
