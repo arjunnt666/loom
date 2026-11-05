@@ -7,10 +7,14 @@ use uuid::Uuid;
 pub struct JobId(pub Uuid);
 
 impl JobId {
-    pub fn new() -> Self { Self(Uuid::new_v4()) }
+    pub fn new() -> Self {
+        Self(Uuid::new_v4())
+    }
 }
 impl Default for JobId {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 impl std::fmt::Display for JobId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -20,15 +24,25 @@ impl std::fmt::Display for JobId {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Priority { Low = 0, Normal = 1, High = 2, Critical = 3 }
-
-impl Default for Priority {
-    fn default() -> Self { Priority::Normal }
+#[derive(Default)]
+pub enum Priority {
+    Low = 0,
+    #[default]
+    Normal = 1,
+    High = 2,
+    Critical = 3,
 }
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum JobStatus { Pending, Running, Succeeded, Failed, Dead }
+pub enum JobStatus {
+    Pending,
+    Running,
+    Succeeded,
+    Failed,
+    Dead,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Job {
@@ -62,9 +76,16 @@ impl Job {
             created_at: now,
         }
     }
-    pub fn with_priority(mut self, p: Priority) -> Self { self.priority = p; self }
-    pub fn with_delay_secs(mut self, secs: i64) -> Self {
-        self.run_at = Utc::now() + chrono::Duration::seconds(secs); self
+    pub fn with_priority(mut self, p: Priority) -> Self {
+        self.priority = p;
+        self
     }
-    pub fn with_max_attempts(mut self, n: u32) -> Self { self.max_attempts = n; self }
+    pub fn with_delay_secs(mut self, secs: i64) -> Self {
+        self.run_at = Utc::now() + chrono::Duration::seconds(secs);
+        self
+    }
+    pub fn with_max_attempts(mut self, n: u32) -> Self {
+        self.max_attempts = n;
+        self
+    }
 }

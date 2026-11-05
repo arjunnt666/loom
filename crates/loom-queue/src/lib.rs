@@ -150,7 +150,6 @@ impl MemoryQueue {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,4 +252,3 @@ mod tests {
         assert_eq!(s.running, 0);
     }
 }
-

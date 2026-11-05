@@ -11,13 +11,19 @@ pub struct BackoffPolicy {
 
 impl Default for BackoffPolicy {
     fn default() -> Self {
-        Self { base_secs: 2, multiplier: 2.0, max_secs: 300 }
+        Self {
+            base_secs: 2,
+            multiplier: 2.0,
+            max_secs: 300,
+        }
     }
 }
 
 impl BackoffPolicy {
     pub fn delay_secs(&self, attempt: u32) -> u64 {
-        if attempt == 0 { return self.base_secs; }
+        if attempt == 0 {
+            return self.base_secs;
+        }
         let raw = (self.base_secs as f64) * self.multiplier.powi(attempt as i32);
         raw.min(self.max_secs as f64) as u64
     }

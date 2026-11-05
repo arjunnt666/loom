@@ -19,13 +19,19 @@ pub struct Worker<Q: JobQueue> {
 
 impl<Q: JobQueue> Worker<Q> {
     pub fn new(id: impl Into<String>, queue: Arc<Q>) -> Self {
-        Self { id: id.into(), queue, lease_secs: 30 }
+        Self {
+            id: id.into(),
+            queue,
+            lease_secs: 30,
+        }
     }
 
     pub async fn run_once<H: Handler>(&self, handler: &H, max: usize) -> Result<usize> {
         let mut n = 0usize;
         for _ in 0..max {
-            let Some(job) = self.queue.claim(&self.id, self.lease_secs).await? else { break; };
+            let Some(job) = self.queue.claim(&self.id, self.lease_secs).await? else {
+                break;
+            };
             info!(worker = %self.id, job = %job.id, ty = %job.job_type, "claimed");
             match handler.handle(&job).await {
                 Ok(()) => {
@@ -47,16 +53,19 @@ pub struct OkHandler;
 
 #[async_trait]
 impl Handler for OkHandler {
-    async fn handle(&self, _job: &Job) -> Result<()> { Ok(()) }
+    async fn handle(&self, _job: &Job) -> Result<()> {
+        Ok(())
+    }
 }
 
+/// Fails the first two attempts, then succeeds. Handy for exercising retries.
 pub struct FlakyHandler;
 
 #[async_trait]
 impl Handler for FlakyHandler {
     async fn handle(&self, job: &Job) -> Result<()> {
         if job.attempts < 2 {
-            return Err(loom_core::LoomError::Worker("simulated failure".into()));
+            return Err(loom_core::LoomError::Worker(format!("attempt {} failed on purpose", job.attempts)));
         }
         Ok(())
     }

@@ -1,7 +1,7 @@
 {
   "name": "@loom/js",
   "version": "0.1.0",
-  "description": "JS helpers for loom job JSON (stub)",
+  "description": "JS helpers for loom job JSON",
   "main": "src/index.js",
   "license": "MIT"
 }
