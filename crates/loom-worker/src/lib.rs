@@ -65,7 +65,10 @@ pub struct FlakyHandler;
 impl Handler for FlakyHandler {
     async fn handle(&self, job: &Job) -> Result<()> {
         if job.attempts < 2 {
-            return Err(loom_core::LoomError::Worker(format!("attempt {} failed on purpose", job.attempts)));
+            return Err(loom_core::LoomError::Worker(format!(
+                "attempt {} failed on purpose",
+                job.attempts
+            )));
         }
         Ok(())
     }
